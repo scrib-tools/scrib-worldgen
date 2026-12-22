@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/settle", "crates/water", "crates/roads"]
+members = ["crates/settle", "crates/water", "crates/roads", "crates/trees"]
 # Vendored Magna Urbis is its own nested workspace (vendor/magna-urbis/rust/Cargo.toml): not our member,
 # so our lints and clippy never apply to its code.
 exclude = ["vendor"]
@@ -18,6 +18,11 @@ magna-urbis-core = { path = "vendor/magna-urbis/rust/crates/core" }
 magna-urbis-geom = { path = "vendor/magna-urbis/rust/crates/geom" }
 # Its terrain crate (the V2 water chain, `vector_water::condition_and_water`); used by `crates/water`.
 magna-urbis-terrain = { path = "vendor/magna-urbis/rust/crates/terrain" }
+# Arbrume, vendored at upstream commit 2bd5dd2458eedf45dcc75e8c0b9e027f4a218253 (docs/specs/trees.md "Reuse check";
+# vendor/arbrume/VENDOR.md lists every local change). GPL-3.0-or-later. Used by `crates/trees`.
+arbrume-core = { path = "vendor/arbrume/crates/arbrume-core" }
+arbrume-gen = { path = "vendor/arbrume/crates/arbrume-gen" }
+arbrume-export = { path = "vendor/arbrume/crates/arbrume-export" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 toml = "1.2.2"
