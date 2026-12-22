@@ -1,0 +1,184 @@
+//! Species presets embedded in the library.
+//!
+//! Each preset is a species file in `crates/arbrume-gen/species/`, compiled into the
+//! binary. To add one, drop `<name>.toml` in that directory and add its line to
+//! [`PRESETS`]; the tests generate and export every preset. `docs/species.md` describes
+//! the library.
+
+use arbrume_core::species::Species;
+
+/// Name and TOML text of every preset, sorted by name.
+const PRESETS: &[(&str, &str)] = &[
+    ("acacia_like", include_str!("../species/acacia_like.toml")),
+    ("bamboo_like", include_str!("../species/bamboo_like.toml")),
+    (
+        "barrel_sponge_like",
+        include_str!("../species/barrel_sponge_like.toml"),
+    ),
+    (
+        "bed_perennial_like",
+        include_str!("../species/bed_perennial_like.toml"),
+    ),
+    ("birch_like", include_str!("../species/birch_like.toml")),
+    ("broadleaf", include_str!("../species/broadleaf.toml")),
+    (
+        "bull_kelp_like",
+        include_str!("../species/bull_kelp_like.toml"),
+    ),
+    (
+        "clump_grass_like",
+        include_str!("../species/clump_grass_like.toml"),
+    ),
+    ("conifer", include_str!("../species/conifer.toml")),
+    ("creeper_like", include_str!("../species/creeper_like.toml")),
+    ("cypress_like", include_str!("../species/cypress_like.toml")),
+    (
+        "envelope_tree",
+        include_str!("../species/envelope_tree.toml"),
+    ),
+    (
+        "excurrent_conifer",
+        include_str!("../species/excurrent_conifer.toml"),
+    ),
+    ("fern_like", include_str!("../species/fern_like.toml")),
+    (
+        "forest_grown_broadleaf",
+        include_str!("../species/forest_grown_broadleaf.toml"),
+    ),
+    ("hedge_shrub", include_str!("../species/hedge_shrub.toml")),
+    ("ivy_like", include_str!("../species/ivy_like.toml")),
+    ("kelp_like", include_str!("../species/kelp_like.toml")),
+    ("larch_like", include_str!("../species/larch_like.toml")),
+    ("maple_like", include_str!("../species/maple_like.toml")),
+    (
+        "maple_like_rooted",
+        include_str!("../species/maple_like_rooted.toml"),
+    ),
+    ("oak_like", include_str!("../species/oak_like.toml")),
+    (
+        "oak_like_rooted",
+        include_str!("../species/oak_like_rooted.toml"),
+    ),
+    (
+        "open_grown_broadleaf",
+        include_str!("../species/open_grown_broadleaf.toml"),
+    ),
+    ("palm_like", include_str!("../species/palm_like.toml")),
+    (
+        "palm_like_rooted",
+        include_str!("../species/palm_like_rooted.toml"),
+    ),
+    ("pine_like", include_str!("../species/pine_like.toml")),
+    ("poplar_like", include_str!("../species/poplar_like.toml")),
+    (
+        "ribbon_grass_like",
+        include_str!("../species/ribbon_grass_like.toml"),
+    ),
+    ("rosette_herb", include_str!("../species/rosette_herb.toml")),
+    ("sapling", include_str!("../species/sapling.toml")),
+    (
+        "sargassum_like",
+        include_str!("../species/sargassum_like.toml"),
+    ),
+    ("sea_fan_like", include_str!("../species/sea_fan_like.toml")),
+    (
+        "seagrass_like",
+        include_str!("../species/seagrass_like.toml"),
+    ),
+    ("shrub", include_str!("../species/shrub.toml")),
+    (
+        "spreading_decurrent",
+        include_str!("../species/spreading_decurrent.toml"),
+    ),
+    (
+        "spreading_shrub",
+        include_str!("../species/spreading_shrub.toml"),
+    ),
+    ("spruce_like", include_str!("../species/spruce_like.toml")),
+    (
+        "spruce_like_rooted",
+        include_str!("../species/spruce_like_rooted.toml"),
+    ),
+    (
+        "staghorn_coral_like",
+        include_str!("../species/staghorn_coral_like.toml"),
+    ),
+    (
+        "table_coral_like",
+        include_str!("../species/table_coral_like.toml"),
+    ),
+    (
+        "thicket_shrub",
+        include_str!("../species/thicket_shrub.toml"),
+    ),
+    (
+        "tube_sponge_like",
+        include_str!("../species/tube_sponge_like.toml"),
+    ),
+    (
+        "upright_shrub",
+        include_str!("../species/upright_shrub.toml"),
+    ),
+    ("vine_like", include_str!("../species/vine_like.toml")),
+    (
+        "wall_creeper_like",
+        include_str!("../species/wall_creeper_like.toml"),
+    ),
+    (
+        "water_lily_like",
+        include_str!("../species/water_lily_like.toml"),
+    ),
+    (
+        "waterweed_like",
+        include_str!("../species/waterweed_like.toml"),
+    ),
+    ("willow_like", include_str!("../species/willow_like.toml")),
+];
+
+/// Name and TOML text of every built-in preset, sorted by name.
+#[must_use]
+pub const fn presets() -> &'static [(&'static str, &'static str)] {
+    PRESETS
+}
+
+/// TOML text of the preset `name`.
+#[must_use]
+pub fn preset_toml(name: &str) -> Option<&'static str> {
+    PRESETS
+        .iter()
+        .find(|(preset, _)| *preset == name)
+        .map(|(_, text)| *text)
+}
+
+/// The parsed preset `name`, or `None` if there is no such preset.
+///
+/// # Panics
+///
+/// Panics if the embedded file is not a valid species, which the tests of this crate
+/// rule out.
+#[must_use]
+pub fn preset(name: &str) -> Option<Species> {
+    preset_toml(name).map(|text| {
+        Species::from_toml_str(text)
+            .unwrap_or_else(|error| panic!("built-in preset `{name}` is invalid: {error}"))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{preset, preset_toml, presets};
+
+    #[test]
+    fn presets_are_sorted_valid_and_found_by_name() {
+        let names: Vec<&str> = presets().iter().map(|(name, _)| *name).collect();
+        let mut sorted = names.clone();
+        sorted.sort_unstable();
+        sorted.dedup();
+        assert_eq!(names, sorted);
+        for name in names {
+            assert!(preset(name).is_some());
+            assert!(preset_toml(name).is_some());
+        }
+        assert!(preset("no such preset").is_none());
+    }
+}

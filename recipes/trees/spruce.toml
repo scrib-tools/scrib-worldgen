@@ -1,0 +1,50 @@
+# Recipe for `worldgen-trees` (docs/specs/trees.md): a narrow spruce with branches to the ground. One glb per seed and age.
+format = 1
+# Name of the files and of the species in them; the same as this file's name.
+id = "spruce"
+
+[growth]
+# Arbrume species file, relative to this recipe. `preset = "<name>"` takes one built into Arbrume instead.
+file = "growth/spruce.toml"
+
+# Dotted path in the species file -> value, to change it without copying it, for instance
+# "foliage.color" = [0.2, 0.15, 0.03]
+[growth.overrides]
+
+[trees]
+# Any whole numbers; one tree each.
+seeds = [1]
+# Growth cycles, about one a year; meant for 12 to 50.
+ages = [40]
+# Factor on every length and radius.
+scale = 1.0
+
+[lods]
+# Most triangles of each mesh level, finest first (docs/specs/trees.md "Triangle budgets": guesses, to be measured in
+# the engine). The far impostor comes on top with 2. A level over its budget fails the bake.
+triangles = [12000, 4000, 1200]
+# Metres: largest distance of the finest level from the smooth shape. Guess: under 1 pixel from 15 m away, on a screen
+# of 1080 lines with a vertical view of 60 degrees.
+tolerance_m = 0.015
+# No unit: the tolerance of a level is that of the finest over its quality (0 to 1, set by the budget) to this power.
+# Arbrume's 2 takes the wood first, which leaves crowns of flat cards without limbs; 1 takes leaves and wood alike.
+tolerance_exponent = 1.0
+# Tolerances: a limb whose base radius is below this many is left out of a level, its leaves stay. 0.5 is a limb as
+# thick as the tolerance.
+radius_factor = 0.5
+
+[impostor]
+# Views along each side of the square atlas, a power of two. Arbrume's default.
+frames = 8
+# Texels along each side of a view, a power of two: a 1024 x 1024 atlas. Arbrume's default.
+frame_size = 128
+
+[capsules]
+# Metres: wood thinner than this radius has no collision. Guess.
+min_radius_m = 0.05
+# Metres: largest distance between the surface of a capsule and the wood. Guess.
+tolerance_m = 0.03
+# Most capsules of one tree: the trunk first, then the thickest limbs. Guess.
+max_count = 12
+# Highest branching order with collision: 0 is the trunk, 1 its limbs, 2 theirs.
+max_order = 1

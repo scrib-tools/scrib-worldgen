@@ -1,0 +1,25 @@
+[package]
+name = "arbrume-raster"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+arbrume-core.workspace = true
+glam = "0.34.3"
+jpeg-encoder = "0.7.1"
+png = "0.18.1"
+
+[dev-dependencies]
+arbrume-grow.workspace = true
+arbrume-mesh.workspace = true
+criterion = { version = "0.5", default-features = false }
+
+[[bench]]
+name = "thumbnail"
+harness = false
