@@ -9,14 +9,23 @@ description = "Bake trees and plants from species text files with Arbrume: glb w
 [lib]
 path = "src/lib.rs"
 
+[[bin]]
+name = "worldgen-trees"
+path = "src/main.rs"
+
 [dependencies]
 arbrume-core.workspace = true
 arbrume-gen.workspace = true
+arbrume-mesh.workspace = true
 arbrume-export.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
 clap.workspace = true
+blake3.workspace = true
+glam.workspace = true
+gltf.workspace = true
+rayon.workspace = true
 
 [lints]
 workspace = true

@@ -85,6 +85,9 @@ measured separately.
 | `reach_factor` | 10 | ... if what they bear stays within this many tolerances of their base |
 | `twig_exponent` | 0.5 | a twig keeps the fraction `q^twig_exponent` of its leaves |
 | `pixel_error` | 1 | projected tolerance of the screen-size hint, in pixels |
+| `tolerance_exponent` | 2 | the tolerance of a level is that of the base over `q` to this power (local change) |
+| `orphan_leaves` | `Reattach` | what happens to the leaves of dropped axes; `Keep` leaves them in place and lifts `reach_factor` (local change) |
+| `budgets` | none | absolute triangle budget per level, level 0 included, in place of the ratio (local change) |
 
 The defaults were chosen by eye on the contact sheets described below; they are starting
 points, not measured optima. A first version without the reach limit dropped whole limbs

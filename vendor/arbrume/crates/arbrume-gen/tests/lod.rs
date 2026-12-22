@@ -13,7 +13,7 @@ use arbrume_gen::{
     BillboardMethod, BillboardOptions, GenParams, Generator, ImpostorOptions, LodKind, LodMesh,
     LodSettings, Plant, preset,
 };
-use arbrume_mesh::{LodOptions, MeshOptions, Mesher};
+use arbrume_mesh::{LodOptions, MeshOptions, Mesher, OrphanLeaves};
 use arbrume_raster::{Renderer, Texture, ThumbnailOptions};
 use glam::Vec3;
 
@@ -84,6 +84,75 @@ fn triangle_counts_fall_within_their_budgets() {
                 level.budget
             );
             assert_eq!(level.mesh.triangle_count(), level.triangles);
+        }
+    }
+}
+
+#[test]
+fn absolute_budgets_hold_at_every_level() {
+    let targets = [6000, 2000, 700];
+    for &(name, age) in PLANTS {
+        let (species, plant) = grow(name, age);
+        assert!(
+            plant.mesh.triangle_count() > targets[0],
+            "{name}: too small"
+        );
+        let mut lod = LodOptions::default();
+        for (slot, target) in lod.budgets.iter_mut().zip(targets) {
+            *slot = Some(target);
+        }
+        let settings = LodSettings {
+            lod,
+            ..LodSettings::default()
+        };
+        let levels = Generator::new()
+            .lod_chain(&plant, &species, &settings)
+            .unwrap();
+        for (level, target) in levels.iter().zip(targets) {
+            assert_eq!(level.budget, target, "{name}");
+            assert!(level.triangles <= target, "{name}: {}", level.triangles);
+            assert!(level.quality < 1.0, "{name}");
+        }
+    }
+}
+
+/// Size of the box of the leaves of `level`.
+fn leaf_box(level: &LodMesh) -> Vec3 {
+    let leaf = level.mesh.parts.iter().find(|p| p.kind == PartKind::Leaf);
+    let points = &leaf.unwrap().buffers.positions;
+    let corner = |pick: fn(Vec3, Vec3) -> Vec3| {
+        let points = points.iter().map(|&p| Vec3::from(p));
+        points.reduce(pick).unwrap()
+    };
+    corner(Vec3::max) - corner(Vec3::min)
+}
+
+#[test]
+fn leaves_kept_in_place_keep_the_crown_and_follow_an_ancestor() {
+    let (species, plant) = grow("broadleaf", 10);
+    let mut lod = LodOptions {
+        orphan_leaves: OrphanLeaves::Keep,
+        tolerance_exponent: 1.0,
+        ..LodOptions::default()
+    };
+    lod.budgets[2] = Some(600);
+    let settings = LodSettings {
+        lod,
+        wind: true,
+        ..LodSettings::default()
+    };
+    let levels = Generator::new()
+        .lod_chain(&plant, &species, &settings)
+        .unwrap();
+    let last = &levels[2];
+    let kept = kept_chains(last.mesh.wind.as_ref().unwrap());
+    assert!(kept.len() < plant.graph.chain_count(), "axes are dropped");
+    let ratio = leaf_box(last) / leaf_box(&levels[0]);
+    assert!(ratio.min_element() > 0.8, "the crown shrank by {ratio}");
+    for part in &last.mesh.parts {
+        for (position, wind) in part.buffers.positions.iter().zip(&part.buffers.wind) {
+            assert!((wind[4] as usize) < kept.len());
+            assert!(position[1] < 1.0 || wind[0] > 0.0, "still at {position:?}");
         }
     }
 }

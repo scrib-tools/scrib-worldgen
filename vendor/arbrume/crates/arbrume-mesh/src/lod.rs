@@ -4,8 +4,9 @@
 //! Detail is removed from the graph, not by decimating a mesh. A level is the mesh of
 //! [`level_options`] for one quality `q` in `(0, 1]`:
 //!
-//! * the tolerance is that of the base options divided by `q^2`, so sides, rings and
-//!   leaf blade segments drop roughly in proportion to `q`;
+//! * the tolerance is that of the base options divided by `q^2` (`q` to the power
+//!   [`LodOptions::tolerance_exponent`]), so sides, rings and leaf blade segments drop
+//!   roughly in proportion to `q`;
 //! * axes thinner than [`LodOptions::radius_factor`] times that tolerance are dropped
 //!   with what they bear, and their leaves are reattached to the nearest kept ancestor
 //!   ([`OrphanLeaves::Reattach`]), so no leaf floats;
@@ -21,6 +22,10 @@
 //! times at most, keeping the largest count within the budget and within the count of
 //! the level above. Every level shares the graph, the seed and the leaf order, so the
 //! leaves of a level are a prefix of the leaves of the level above.
+//!
+//! [`LodOptions::budgets`] replaces the budget of any level, level 0 included, by an
+//! absolute number of triangles. Level 0 is then the base options unchanged only when
+//! they fit; otherwise its quality is searched like that of the others.
 //!
 //! **Screen size.** A level is drawn without visible loss while its tolerance projects to
 //! at most [`LodOptions::pixel_error`] pixels: for a plant of height `h` and a level of
@@ -77,6 +82,17 @@ pub struct LodOptions {
     pub twig_exponent: f32,
     /// Largest projected tolerance, in pixels, for the screen-size hint.
     pub pixel_error: f32,
+    /// Exponent of the quality dividing the tolerance of a level. 2 thins bark and leaves
+    /// alike; less keeps more of the wood at the cost of leaves, for plants whose
+    /// triangles are mostly leaves that cannot get simpler (flat cards).
+    pub tolerance_exponent: f32,
+    /// What happens to the leaves of the axes a level drops. [`OrphanLeaves::Keep`]
+    /// leaves them where they are, which keeps the crown when few axes fit the budget;
+    /// `reach_factor`, which bounds how far leaves are moved, then does not apply.
+    pub orphan_leaves: OrphanLeaves,
+    /// Absolute triangle budget of each level, in place of the one `triangle_ratio`
+    /// gives; `None` keeps the ratio.
+    pub budgets: [Option<usize>; LodOptions::MAX_BUDGETS],
 }
 
 impl Default for LodOptions {
@@ -88,11 +104,17 @@ impl Default for LodOptions {
             reach_factor: 10.0,
             twig_exponent: 0.5,
             pixel_error: 1.0,
+            tolerance_exponent: 2.0,
+            orphan_leaves: OrphanLeaves::Reattach,
+            budgets: [None; Self::MAX_BUDGETS],
         }
     }
 }
 
 impl LodOptions {
+    /// Number of levels that can be given an absolute budget ([`LodOptions::budgets`]).
+    pub const MAX_BUDGETS: usize = 8;
+
     /// Checks the domain of every option.
     ///
     /// # Errors
@@ -119,6 +141,9 @@ impl LodOptions {
         if !(self.pixel_error > 0.0 && self.pixel_error.is_finite()) {
             return Err(invalid("pixel_error", "must be positive"));
         }
+        if !(self.tolerance_exponent >= 0.0 && self.tolerance_exponent.is_finite()) {
+            return Err(invalid("tolerance_exponent", "must be >= 0"));
+        }
         Ok(())
     }
 }
@@ -128,7 +153,7 @@ impl LodOptions {
 pub struct LodLevel {
     /// Mesh options of the level; mesh the graph with them to get the level.
     pub options: MeshOptions,
-    /// Quality of the level, 1 for level 0.
+    /// Quality of the level, 1 for level 0 unless a budget of its own lowers it.
     pub quality: f32,
     /// Triangle budget of the level.
     pub budget: usize,
@@ -153,17 +178,22 @@ pub fn level_options(
         return *base;
     }
     let quality = quality.max(MIN_QUALITY);
-    let tolerance = base.tolerance / (quality * quality);
+    let reach = if lod.orphan_leaves == OrphanLeaves::Keep {
+        f32::INFINITY
+    } else {
+        lod.reach_factor
+    };
+    let tolerance = base.tolerance / quality.powf(lod.tolerance_exponent);
     MeshOptions {
         tolerance,
         min_radius: base
             .min_radius
             .max((lod.radius_factor * tolerance).min(radius_cap)),
-        max_drop_reach: base.max_drop_reach.min(lod.reach_factor * tolerance),
+        max_drop_reach: base.max_drop_reach.min(reach * tolerance),
         leaf_fraction: base.leaf_fraction * quality,
         twig_leaf_fraction: (base.twig_leaf_fraction * quality.powf(lod.twig_exponent))
             .clamp(f32::MIN_POSITIVE, 1.0),
-        orphan_leaves: OrphanLeaves::Reattach,
+        orphan_leaves: lod.orphan_leaves,
         ..*base
     }
 }
@@ -190,18 +220,26 @@ impl Mesher {
             .bounds()
             .map_or(1.0, |bounds| bounds.size().y.max(1e-3));
         let hint = |options: &MeshOptions| lod.pixel_error * height / options.tolerance;
+        let own_budget = |k: usize| lod.budgets.get(k).copied().flatten();
         let counts = self.counts(graph, species, base)?;
-        let mut levels = vec![LodLevel {
+        let mut first = LodLevel {
             options: *base,
             quality: 1.0,
-            budget: counts.triangles(),
+            budget: own_budget(0).unwrap_or(counts.triangles()),
             counts,
             max_screen_height: hint(base),
-        }];
+        };
+        if counts.triangles() > first.budget {
+            (first.quality, first.counts) =
+                self.search(graph, species, base, lod, &first, first.budget)?;
+            first.options = level_options(base, first.quality, lod, self.radius_cap);
+            first.max_screen_height = hint(&first.options);
+        }
+        let mut levels = vec![first];
         for k in 1..lod.levels {
             let above = levels[k - 1];
-            let budget = (levels[0].budget as f64 * f64::from(lod.triangle_ratio).powf(k as f64))
-                .floor() as usize;
+            let by_ratio = levels[0].budget as f64 * f64::from(lod.triangle_ratio).powf(k as f64);
+            let budget = own_budget(k).unwrap_or(by_ratio.floor() as usize);
             let limit = budget.min(above.counts.triangles());
             let (quality, counts) = self.search(graph, species, base, lod, &above, limit)?;
             let options = level_options(base, quality, lod, self.radius_cap);
@@ -250,6 +288,21 @@ impl Mesher {
                 break;
             }
             quality = next;
+        }
+        // The square root overshoots on a plant whose triangles do not fall with the square
+        // of the quality, and may end above the limit: halve the interval below it.
+        let (mut low, mut high) = (MIN_QUALITY, last.0);
+        for _ in 0..if best.is_none() { SEARCH_STEPS } else { 0 } {
+            let quality = f32::midpoint(low, high);
+            let options = level_options(base, quality, lod, self.radius_cap);
+            let counts = self.counts(graph, species, &options)?;
+            if counts.triangles() <= limit {
+                low = quality;
+                best = Some((quality, counts));
+            } else {
+                high = quality;
+                last = (quality, counts);
+            }
         }
         Ok(best.unwrap_or(last))
     }

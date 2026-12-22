@@ -348,7 +348,9 @@ impl WindPlan {
     }
 
     /// Computes the wind data of the leaves `organs` of `graph`, attached at `mounts`
-    /// (or at their nodes when `mounts` is empty).
+    /// (or at their nodes when `mounts` is empty). A leaf left in place by an axis that is
+    /// not meshed ([`crate::OrphanLeaves::Keep`]) moves with the nearest meshed ancestor,
+    /// as the point its lineage grows from.
     pub(crate) fn fill_leaves(
         &mut self,
         graph: &PlantGraph,
@@ -361,8 +363,16 @@ impl WindPlan {
         for (slot, &organ) in organs.iter().enumerate() {
             let value = mounts.get(slot).map_or_else(
                 || {
-                    let node = sites[organ as usize].node;
-                    self.at(graph.chain_of(node).index(), arcs[node.index()])
+                    let mut node = sites[organ as usize].node;
+                    let mut chain = graph.chain_of(node);
+                    while self.branch_of[chain.index()] == NO_BRANCH {
+                        let attach = graph.chain(chain).attach;
+                        if attach.is_none() {
+                            break;
+                        }
+                        (node, chain) = (attach, graph.chain_of(attach));
+                    }
+                    self.at(chain.index(), arcs[node.index()])
                 },
                 |mount| self.at(ChainId(mount.chain).index(), mount.arc),
             );

@@ -48,7 +48,10 @@ Metres, Y up, base of the trunk at the origin. Textures are embedded.
 - `manifest.json`: every file with its blake3, no times, so it is reproducible.
 
 **Collision** (A): capsules from the plant graph, trunk first, then the thickest limbs, up to a count set in the
-recipe. None on fronds, bushes or ferns.
+recipe. None on fronds, bushes or ferns. The root flare is not covered.
+
+**Known limit:** a coarse level drops thin limbs and keeps their leaves in place, so some leaves hang free of any wood
+there. Arbrume's own way (moving them to a kept limb) shrank the crown at these budgets.
 
 ## Triangle budgets
 
@@ -78,8 +81,9 @@ over its budget fails the bake.
 
 The bake checks the bytes it writes, and `worldgen-trees check` checks any file: finite values, indices in bounds, no
 degenerate triangle, unit normals, leaf and impostor UVs in 0..1 (bark `v` tiles along the branch by design), wind
-values in range, budgets, capsules inside the bounds. Tests also compare the bytes of one seed on 1 and 4 threads.
-Equal bytes across operating systems or processors are not tested. Looks are the owner's to judge.
+values in range, budgets, screen heights that do not rise, capsules inside the bounds. Tests also compare the bytes of one seed on 1 and 4 threads.
+The Khronos validator (2.0.0-dev.3.10, run by hand on 2026-12-22) gives no
+error or warning on the first three trees. Equal bytes across operating systems or processors are not tested. Looks are the owner's to judge.
 
 ## Slices
 
