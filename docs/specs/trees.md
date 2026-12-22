@@ -1,6 +1,6 @@
 # Trees and plants (TR)
 
-> Status 2026-12-22: spec and first slices. Choices marked (A) are decided by the agents, owner to confirm.
+> Status 2026-12-22: slices 1 to 3 built, lane done. Choices marked (A) are decided by the agents, owner to confirm.
 > Nobody has looked at any output yet.
 
 ## Goal
@@ -90,4 +90,7 @@ error or warning on the first three trees. Equal bytes across operating systems 
 1. This spec, Arbrume vendored.
 2. The command with one broadleaf, one conifer, one palm; the GitHub workflow.
 3. LOD chain, far impostor, capsules (Arbrume has the first two, so they land with 2).
-4. More species and ages, dead and wind-bent forms, bushes, ferns.
+
+The lane stops here (owner 2026-12-22, relayed on pull request 1): a broadleaf, a conifer and a palm bake from text files.
+
+**Later, not started:** more species and ages, dead and wind-bent forms, bushes, ferns.
