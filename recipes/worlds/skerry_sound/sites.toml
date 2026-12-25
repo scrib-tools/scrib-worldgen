@@ -87,3 +87,18 @@ kit = "neutral"
 clearing_m = 10
 pad = true
 reach = "foot"
+
+# Plain houses, until a game gives its own. `shape` and colours (sRGB 0 to 1) are Scrib's stand-in looks: `trunk_color`
+# is the walls, `color` the roof, `crown_from` where the roof starts (share of the height).
+[[kit]]
+id = "neutral"
+[kit.roof]
+gable = { shape = "gable", color = [0.42, 0.40, 0.38], trunk_color = [0.62, 0.60, 0.56], crown_from = 0.55 }
+cone = { shape = "cone", color = [0.60, 0.55, 0.38], trunk_color = [0.60, 0.55, 0.38], crown_from = 0.0 }
+other = { shape = "block", color = [0.55, 0.54, 0.51], trunk_color = [0.62, 0.60, 0.56], crown_from = 0.95 }
+
+[[kit]]
+id = "ruin"
+height = 0.45
+[kit.roof]
+other = { shape = "block", color = [0.44, 0.45, 0.42], trunk_color = [0.50, 0.50, 0.47], crown_from = 0.95 }

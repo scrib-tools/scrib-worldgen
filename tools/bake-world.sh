@@ -6,8 +6,8 @@
 #   bash tools/bake-world.sh --list                  # the worlds there are
 #
 # A world is two sets of text: its ground in Scrib (`superfargoth/base/framework/worldgen/worlds/<name>.world.toml`,
-# with its geology and species files) and `recipes/worlds/<name>/` here (`water.toml`; `sites.toml` and `roads.toml`
-# when it has places). SCRIB names the Scrib checkout; without it the folders beside this one are tried.
+# with its geology and species files) and `recipes/worlds/<name>/` here (`water.toml`; `sites.toml`, `roads.toml`
+# and `hamlets.toml` when it has places). SCRIB names the Scrib checkout; without it the folders beside this one are tried.
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 if [ -z "${SCRIB:-}" ]; then
@@ -37,7 +37,7 @@ step() { echo "-- $1 ($((SECONDS - started)) s)"; }
 turn="$SCRIB/bevyrrowind/tools/cargo_turn.sh"
 step "build the tools"
 (cd "$SCRIB" && bash "$turn" build --release -q -p sf_worldgen --bin scrib-worldgen)
-(cd "$here" && bash "$turn" build --release -q -p water -p sites -p roads)
+(cd "$here" && bash "$turn" build --release -q -p water -p sites -p roads -p houses)
 gen="$SCRIB/target/release/scrib-worldgen"
 tools="$here/target/release"
 baking=$SECONDS
@@ -47,12 +47,16 @@ step "ground, rock and climate"
 step "rivers and lakes"
 "$tools/worldgen-water" --guide "$work/ground" --recipe "$own/water.toml" --out "$out"
 # What an earlier bake left here and this one may not write again.
-rm -f -- "${out:?}/sites.json" "${out:?}/sites.valid.json" "${out:?}/roads.json"
+rm -f -- "${out:?}/sites.json" "${out:?}/sites.valid.json" "${out:?}/roads.json" "${out:?}/buildings.json"
 if [ -f "$own/sites.toml" ]; then
     step "places"
     "$tools/worldgen-sites" --guide "$out" --table "$own/sites.toml" --out "$out/sites.json"
     step "roads"
     "$tools/worldgen-roads" --guide "$out" --sites "$out/sites.json" --recipe "$own/roads.toml" --out "$out/roads.json"
+    if [ -f "$own/hamlets.toml" ]; then
+        step "hamlets and houses"
+        "$tools/worldgen-houses" --guide "$out" --table "$own/sites.toml" --hamlets "$own/hamlets.toml" --roads "$own/roads.toml"
+    fi
 fi
 step "river beds and shores"
 "$gen" water-beds "$out"

@@ -84,7 +84,7 @@ fn the_table_says_which_and_where() {
     let of = |row: &str| all.iter().filter(|s| s["row"] == row).collect::<Vec<_>>();
     assert_eq!(of("village").len(), 2);
     let ford = all.iter().find(|s| s["key"] == "ford").unwrap();
-    assert_eq!(xy(&ford["centre_m"]).map(f64::round), [1500.0, 1200.0]);
+    assert!((xy(&ford["centre_m"])[0] - 1500.0).abs() < 0.02 && (xy(&ford["centre_m"])[1] - 1200.0).abs() < 0.02);
     let farms = of("farm");
     assert!((1..=5).contains(&farms.len()) && of("lone").len() <= 2, "{} farms", farms.len());
     for f in &farms {

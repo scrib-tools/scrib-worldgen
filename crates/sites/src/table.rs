@@ -21,6 +21,34 @@ pub struct Table {
     /// Kinds of generated sites.
     #[serde(default, rename = "row")]
     pub rows: Vec<Row>,
+    /// What the houses of a row look like.
+    #[serde(default, rename = "kit")]
+    pub kits: Vec<Kit>,
+}
+
+/// Plain shapes for the houses of the rows that name it.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Kit {
+    pub id: String,
+    /// Houses stand at this share of their height (a ruin is low).
+    #[serde(default = "whole")]
+    pub height: f64,
+    /// The look per roof Magna Urbis drew (`gable`, `flat`, `cone`..); `other` takes the rest. A Scrib stand-in look
+    /// (`sf_worldgen::standin::StandinLook`), written on as it is.
+    pub roof: BTreeMap<String, serde_json::Value>,
+}
+
+fn whole() -> f64 {
+    1.0
+}
+
+impl Kit {
+    /// The key of the look for `roof`.
+    #[must_use]
+    pub fn look_of(&self, roof: &str) -> &str {
+        self.roof.get_key_value(roof).map_or("other", |(k, _)| k)
+    }
 }
 
 /// What Magna Urbis's resource model reads of the climate (`resources/prior.rs` `RegionInput`).
@@ -163,6 +191,14 @@ impl Table {
             if r.altitude_m.is_some_and(|[a, b]| a.is_nan() || b.is_nan() || a > b) || r.clearing_m.is_nan() || r.clearing_m < 0.0 {
                 return Err(format!("row `{}`: a range or clearing that does not hold", r.id));
             }
+        }
+        for (i, k) in t.kits.iter().enumerate() {
+            if t.kits[..i].iter().any(|o| o.id == k.id) || !k.roof.contains_key("other") || !(k.height > 0.0 && k.height <= 2.0) {
+                return Err(format!("kit `{}`: one of each id, a roof `other`, a height over 0 up to 2", k.id));
+            }
+        }
+        if let Some(r) = t.rows.iter().find(|r| !r.kit.is_empty() && !t.kits.iter().any(|k| k.id == r.kit)) {
+            return Err(format!("row `{}`: no kit `{}`", r.id, r.kit));
         }
         for (k, p) in t.places.iter().enumerate() {
             if p.key.is_empty() || t.places[..k].iter().any(|o| o.key == p.key) {
