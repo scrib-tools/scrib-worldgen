@@ -93,45 +93,13 @@ fn pass_through<T: DeserializeOwned + Serialize>(
     Ok(out)
 }
 
-/// Lays `over` on `under`: tables merge key by key, anything else replaces. An entry that gives a new `value` must say
-/// its own `source`, or the old one would vouch for it.
-fn lay(under: &mut toml::Table, over: toml::Table, path: &str) -> Result<(), String> {
-    if over.contains_key("value") && !over.contains_key("source") {
-        return Err(format!("recipe `{path}`: a new value needs its own source"));
-    }
-    for (key, v) in over {
-        match (under.get_mut(&key), v) {
-            (Some(toml::Value::Table(a)), toml::Value::Table(b)) => lay(a, b, &format!("{path}{}{key}", if path.is_empty() { "" } else { "." }))?,
-            (_, v) => {
-                under.insert(key, v);
-            }
-        }
-    }
-    Ok(())
-}
-
-/// The recipe file's table over its `base` (a file name beside it, which may name another).
-fn table(path: &std::path::Path, seen: &mut Vec<std::path::PathBuf>) -> Result<toml::Table, String> {
-    let at = |e: String| format!("{}: {e}", path.display());
-    if seen.iter().any(|p| p == path) {
-        return Err(at("its `base` leads back to itself".into()));
-    }
-    seen.push(path.to_owned());
-    let mut own: toml::Table = std::fs::read_to_string(path).map_err(|e| at(e.to_string()))?.parse().map_err(|e: toml::de::Error| at(e.to_string()))?;
-    let Some(base) = own.remove("base") else { return Ok(own) };
-    let base = base.as_str().ok_or_else(|| at("`base` names a file".into()))?;
-    let mut under = table(&path.with_file_name(base), seen)?;
-    lay(&mut under, own, "").map_err(at)?;
-    Ok(under)
-}
-
 impl Recipe {
     /// Read a recipe file, laid over the `base` it names. Returns it with the text of the whole.
     ///
     /// # Errors
     /// An unreadable file, a `base` that leads in a circle, or what [`Recipe::parse`] refuses.
     pub fn load(path: &std::path::Path) -> Result<(Self, String), String> {
-        let text = toml::to_string(&table(path, &mut Vec::new())?).map_err(|e| e.to_string())?;
+        let text = recipe::text(path)?;
         let recipe = Self::parse(&text).map_err(|e| format!("{}: {e}", path.display()))?;
         Ok((recipe, text))
     }

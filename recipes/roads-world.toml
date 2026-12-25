@@ -1,0 +1,17 @@
+# Roads of a small made-up world (8 km square): what differs from the 10x island's recipe.
+base = "roads-x10s.toml"
+
+[level]
+value = "primitive"
+source = "Guess: hamlets of 60 to 140 people walk and cart, they build no highways"
+
+[landing_search_m]
+value = 300.0
+source = "Guess: a site's own shore, in a world an eighth as wide as the 10x island"
+
+[profiles]
+source = "Guess: a tribal road is narrow and climbs; a medieval one winds"
+
+[profiles.value]
+barbarian-norse = "tribal"
+european-organic = "medieval"

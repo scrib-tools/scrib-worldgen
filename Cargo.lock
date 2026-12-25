@@ -762,11 +762,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "recipe"
+version = "0.1.0"
+dependencies = [
+ "toml",
+]
+
+[[package]]
 name = "roads"
 version = "0.1.0"
 dependencies = [
  "clap",
  "magna-urbis-core",
+ "recipe",
  "serde",
  "serde_json",
  "toml",
@@ -878,6 +886,19 @@ name = "simd-adler32"
 version = "0.3.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
+
+[[package]]
+name = "sites"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "clap",
+ "magna-urbis-core",
+ "roads",
+ "serde",
+ "serde_json",
+ "toml",
+]
 
 [[package]]
 name = "smallvec"
@@ -1047,6 +1068,7 @@ dependencies = [
  "blake3",
  "clap",
  "magna-urbis-terrain",
+ "recipe",
  "serde",
  "serde_json",
  "toml",

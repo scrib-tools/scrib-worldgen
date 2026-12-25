@@ -1,0 +1,89 @@
+# The places of Skerry Sound: which and where. One more place needs a [[place]] or a [[row]] here, then a bake
+# (tools/bake-world.sh). Numbers are guesses unless a line says otherwise: nobody has judged the look yet.
+format = 1
+seed = 4711
+
+[region]
+# The settled vales' own climate, from the baked climate/*.f32 (2026-12-25: 360 to 620 mm, 8.2 to 8.8 C).
+temperature = 9
+precipitation = 500
+biome = "temperate"
+
+[placement]
+raster_n = 1024
+pad_depth_m = 100
+farm_density = 3
+remote_places = 10
+
+# How often dramatic ground carries what (Magna Urbis urban/activities.json "remote"; its own numbers fit a region
+# twelve times this one).
+[pack.activities.remote]
+spacing = 1300
+situations = { gorge = { weight = 2.5 }, "deep-forest" = { weight = 2, far = 900 }, summit = { weight = 1.6 }, "cliff-ledge" = { weight = 0.8 } }
+
+# `at` = x east, y north, m; without it Magna Urbis picks the best ground.
+[[place]]
+key = "alderstead"
+name = "Alderstead"
+population = 140
+culture = "barbarian-norse"
+at = [688, -1920]
+row = "hamlet"
+
+[[place]]
+key = "sound_head"
+name = "Sound Head"
+population = 80
+culture = "barbarian-norse"
+at = [2224, 1240]
+row = "hamlet"
+
+[[place]]
+key = "fellgate"
+name = "Fellgate"
+population = 60
+culture = "barbarian-norse"
+at = [0, -2688]
+row = "hamlet"
+
+# What each kind becomes. A generated site takes the first row that fits it.
+[[row]]
+id = "hamlet"
+source = "hamlet"
+kit = "neutral"
+clearing_m = 6
+reach = "foot"
+
+[[row]]
+id = "farm"
+source = "farm"
+most = 8
+slope_max_deg = 20
+distance_m = { same = 350 }
+kit = "neutral"
+clearing_m = 12
+pad = true
+reach = "foot"
+
+[[row]]
+id = "ruin"
+source = "remote"
+templates = ["lost_ruins", "crag_tower", "gorge_tomb", "forgotten_stones", "rock_sanctuary"]
+most = 6
+kit = "ruin"
+clearing_m = 8
+
+[[row]]
+id = "hermitage"
+source = "remote"
+most = 3
+kit = "neutral"
+clearing_m = 8
+
+[[row]]
+id = "work"
+source = "activity"
+kit = "neutral"
+clearing_m = 10
+pad = true
+reach = "foot"

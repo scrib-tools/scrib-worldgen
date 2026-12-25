@@ -37,7 +37,7 @@ step() { echo "-- $1 ($((SECONDS - started)) s)"; }
 turn="$SCRIB/bevyrrowind/tools/cargo_turn.sh"
 step "build the tools"
 (cd "$SCRIB" && bash "$turn" build --release -q -p sf_worldgen --bin scrib-worldgen)
-(cd "$here" && bash "$turn" build --release -q -p water)
+(cd "$here" && bash "$turn" build --release -q -p water -p sites -p roads)
 gen="$SCRIB/target/release/scrib-worldgen"
 tools="$here/target/release"
 baking=$SECONDS
@@ -46,8 +46,22 @@ step "ground, rock and climate"
 "$gen" world "$ground_recipe" --out "$work/ground" --bare
 step "rivers and lakes"
 "$tools/worldgen-water" --guide "$work/ground" --recipe "$own/water.toml" --out "$out"
+# What an earlier bake left here and this one may not write again.
+rm -f -- "${out:?}/sites.json" "${out:?}/sites.valid.json" "${out:?}/roads.json"
+if [ -f "$own/sites.toml" ]; then
+    step "places"
+    "$tools/worldgen-sites" --guide "$out" --table "$own/sites.toml" --out "$out/sites.json"
+    step "roads"
+    "$tools/worldgen-roads" --guide "$out" --sites "$out/sites.json" --recipe "$own/roads.toml" --out "$out/roads.json"
+fi
 step "river beds and shores"
 "$gen" water-beds "$out"
+if [ -f "$own/sites.toml" ]; then
+    step "can every place be reached"
+    "$gen" reach --guide "$out" --sites "$out/sites.json" --roads "$out/roads.json" --table "$own/sites.toml" --out "$out/sites.valid.json"
+    step "level ground under the houses"
+    "$gen" site-pads --guide "$out"
+fi
 step "rocks and plants"
 "$gen" world-scatter "$out"
 step "check"

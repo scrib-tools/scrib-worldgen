@@ -146,7 +146,7 @@ impl std::fmt::Display for Summary {
 }
 
 /// Magna Urbis's `RoadConfig` from the recipe. Off: map exits (an island has no map-border gateways), activity access
-/// (no farms or activity sites yet), network nodes (inns, tolls: not ours yet), tunnels (no Underdark).
+/// (`route` switches it on for a site list with farms or lone places), network nodes (inns, tolls: not ours yet), tunnels (no Underdark).
 #[must_use]
 pub fn road_config(recipe: &Recipe) -> RoadConfig {
     RoadConfig {
@@ -208,6 +208,8 @@ pub struct Run {
 /// Unreadable inputs, a site outside the guide or with an unmapped culture, a `settled` key that is not a laid-out
 /// site or comes twice, Magna Urbis's own errors.
 pub fn route(guide_dir: &Path, sites: &SitesFile, recipe: &Recipe, settled: &[Settled]) -> Result<Run, String> {
+    let (towns, tied) = sites.split();
+    let sites = &towns;
     let mut streets: Vec<Streets> = Vec::with_capacity(settled.len());
     for t in settled {
         let Some(i) = sites.sites.iter().position(|s| s.key == t.key) else {
@@ -225,11 +227,30 @@ pub fn route(guide_dir: &Path, sites: &SitesFile, recipe: &Recipe, settled: &[Se
     let water = WaterFile::load(&guide_dir.join("water.json"))?;
     let raster = MuRaster::build(&guide, water.as_ref(), recipe.raster_n.value, recipe.pad_depth_m.value);
     let frame = raster.frame;
-    let cfg = road_config(recipe);
+    let cfg = RoadConfig { activity_access: !tied.is_empty(), ..road_config(recipe) };
     let k = pool_block(frame.n, cfg.grid);
     let landings: Vec<Landing> =
         sites.sites.iter().map(|s| ends::landing(&raster, k, s.centre_m, recipe.landing_search_m.value)).collect();
-    let road_sites = road_sites(sites, recipe, &frame, &landings)?;
+    let mut road_sites = road_sites(sites, recipe, &frame, &landings)?;
+    for s in tied {
+        let Some(parent) = road_sites.iter().find(|p| p.key == s.parent) else {
+            return Err(format!("site `{}`: its parent `{}` is no settlement of the list", s.key, s.parent));
+        };
+        let culture = parent.culture.clone();
+        let at = s.access.unwrap_or(s.centre_m);
+        if frame.cell(at).is_none() {
+            return Err(format!("site `{}`: access {at:?} is outside the guide", s.key));
+        }
+        road_sites.push(RoadSite {
+            key: s.key.clone(),
+            culture,
+            center: frame.to_local(at),
+            access: s.access_class.clone(),
+            parent: Some(s.parent.clone()),
+            approach: s.approach().iter().map(|&p| frame.to_local(p)).collect(),
+            ..RoadSite::default()
+        });
+    }
     let start = Instant::now();
     let terrain = Terrain::new(raster.raster())?;
     let out = terrain.roads(&recipe.seed.value, &road_sites, &cfg)?;

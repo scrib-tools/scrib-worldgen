@@ -62,6 +62,14 @@ pub fn pool_block(n: usize, grid: usize) -> usize {
 }
 
 impl Recipe {
+    /// Read a recipe file, laid over the `base` it names.
+    ///
+    /// # Errors
+    /// See [`recipe::text`] and [`Recipe::parse`].
+    pub fn load(path: &std::path::Path) -> Result<Self, String> {
+        Self::parse(&recipe::text(path)?).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
     /// Parse and validate a recipe.
     ///
     /// # Errors
