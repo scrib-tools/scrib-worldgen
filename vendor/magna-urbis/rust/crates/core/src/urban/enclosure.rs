@@ -49,7 +49,7 @@ fn entry(culture: &str, village: bool, key: &str) -> Option<&'static Value> {
 
 fn material_forced(cfg: &ParcelConfig) -> bool { ["wall", "hedge", "fence"].contains(&cfg.enclosure_material.as_str()) }
 /// `population`: the settlement's, when known (below the town class reads the `village` values).
-pub(super) fn resolve(culture: &str, population: Option<u32>, cfg: &ParcelConfig) -> Resolved {
+pub fn resolve(culture: &str, population: Option<u32>, cfg: &ParcelConfig) -> Resolved {
     let village = population.is_some_and(|p| crate::settlements::demographics::below(p, "town"));
     let entry = |key: &str| entry(culture, village, key);
     let num = |key: &str| entry(key).and_then(Value::as_f64).unwrap_or(0.0);

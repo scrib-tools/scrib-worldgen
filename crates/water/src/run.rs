@@ -84,6 +84,10 @@ pub struct Stats {
     pub rivers: usize,
     pub river_km: f64,
     pub max_abs_delta_m: f64,
+    /// Guide samples raised again so a carved valley does not open a lake's shore (`lake_lip_m`), and lowered so a
+    /// course does not climb out of a shallow hollow (`breach_m`).
+    pub lip_samples: usize,
+    pub breach_samples: usize,
     pub lakes_dropped: usize,
     pub rivers_clipped: usize,
     pub rivers_dropped: usize,
@@ -123,7 +127,7 @@ impl Report {
         let s = &self.stats;
         format!(
             "worldgen-water: grid {} (padded {}, /{}), {:.1} s, {} lakes, {} rivers, {:.1} river km, max |delta| {:.2} m, \
-             dropped {} lakes, clipped {} rivers, dropped {} rivers, {} levels pooled; river level - centre ground p50 {:.2} m, \
+             {} lip samples raised, {} breach samples lowered, dropped {} lakes, clipped {} rivers, dropped {} rivers, {} levels pooled; river level - centre ground p50 {:.2} m, \
              p90 {:.2} m; lake outline vertices below level {:.1} % ({} of {}); {} basins filled as lakes \
              ({} lake links through them), {} courses ended at a basin rim ({} stamp, {} size, {} water), {} points floating",
             s.grid_n,
@@ -134,6 +138,8 @@ impl Report {
             s.rivers,
             s.river_km,
             s.max_abs_delta_m,
+            s.lip_samples,
+            s.breach_samples,
             s.lakes_dropped,
             s.rivers_clipped,
             s.rivers_dropped,
@@ -265,9 +271,21 @@ pub fn run(guide_dir: &Path, recipe: &Recipe, recipe_text: &str, out: &Path) -> 
         }
     }
     let frame = Frame { guide: &guide, cell: width / m as f64, m };
-    let coarse_stamp = coarse_mask(&stamps, &guide, d, m);
-    let mut stats = Stats { grid_n: m, padded_n: big, downsample: recipe.downsample.value, max_abs_delta_m: max_abs, ..Stats::default() };
     let (labels, comps) = polygon::components(&water.lake, m);
+    let bed = Bed { frame: &frame, stamps: &stamps, labels: &labels, levels: mask_levels(&water, &comps, sea), sea, d };
+    let fill = recipe.river_fill.value;
+    let edge = recipe.lake_lip_m.as_ref().map_or_else(|| vec![f32::NEG_INFINITY; gw * gh], |t| bed.lips(t.value, fill));
+    let lips = bed.keep_lips(&guide.heights, &mut heights, &edge);
+    let breached = recipe.breach_m.as_ref().map_or(0, |b| bed.breach(&water, &mut heights, &edge, b.value, fill, settings.width_scale));
+    if lips + breached > 0 {
+        max_abs = 0.0;
+        for i in 0..delta.len() {
+            delta[i] = heights[i] - guide.heights[i];
+            max_abs = max_abs.max(f64::from(delta[i]).abs());
+        }
+    }
+    let coarse_stamp = coarse_mask(&stamps, &guide, d, m);
+    let mut stats = Stats { grid_n: m, padded_n: big, downsample: recipe.downsample.value, max_abs_delta_m: max_abs, lip_samples: lips, breach_samples: breached, ..Stats::default() };
     let fit = Fit {
         frame: &frame,
         stamps: &stamps,
@@ -275,18 +293,14 @@ pub fn run(guide_dir: &Path, recipe: &Recipe, recipe_text: &str, out: &Path) -> 
         labels: &labels,
         sea_mask: &water.hydro.grids.sea,
         // Lakes touching a stamp are dropped (the runtime restores the stamp's ground there): no level.
-        lake_level: {
-            let grid = water.lake_level.as_deref().unwrap_or(&water.hydro.grids.filled);
-            comps
-                .iter()
-                .map(|cells| {
-                    let level = cells.iter().map(|&c| f64::from(grid[c])).fold(f64::NEG_INFINITY, f64::max) + sea;
-                    (!cells.iter().any(|&c| coarse_stamp[c])).then_some(level)
-                })
-                .collect()
-        },
+        lake_level: comps
+            .iter()
+            .zip(&bed.levels)
+            .map(|(cells, &level)| (!cells.iter().any(|&c| coarse_stamp[c])).then_some(level))
+            .collect(),
         sea,
         d,
+        lip_m: recipe.lake_lip_m.as_ref().map_or(0.0, |t| t.value),
     };
     let mut lakes = lakes(&water, &comps, &fit, recipe, &mut stats);
     let width_scale = water.rivers.as_ref().map_or(0.0, |n| n.width_scale);
@@ -331,6 +345,128 @@ pub fn run(guide_dir: &Path, recipe: &Recipe, recipe_text: &str, out: &Path) -> 
     Ok(Report { stats, time_s: started.elapsed().as_secs_f64(), delta })
 }
 
+/// The level (guide frame, m) of each lake component: the highest of Magna Urbis's levels on its cells.
+fn mask_levels(water: &Water, comps: &[Vec<usize>], sea: f64) -> Vec<f64> {
+    let grid = water.lake_level.as_deref().unwrap_or(&water.hydro.grids.filled);
+    comps.iter().map(|cells| cells.iter().map(|&c| f64::from(grid[c])).fold(f64::NEG_INFINITY, f64::max) + sea).collect()
+}
+
+/// The two repairs of the carved ground, before anything is fitted to it. Magna Urbis cuts each valley to its own
+/// section, so a later cut can open a lake's shore (its water then ends in the air) or leave an earlier course
+/// climbing. Neither touches a stamped sample.
+struct Bed<'a> {
+    frame: &'a Frame<'a>,
+    stamps: &'a StampMask,
+    /// Lake component of each coarse cell (-1 = none) and each component's level.
+    labels: &'a [i32],
+    levels: Vec<f64>,
+    sea: f64,
+    d: usize,
+}
+
+/// Rounds the breaching takes at most: a course burnt in beside another can lower it again.
+const BREACH_ROUNDS: usize = 4;
+
+impl Bed<'_> {
+    fn lake(&self, c: usize, r: usize) -> Option<usize> {
+        usize::try_from(self.labels[(r / self.d) * self.frame.m + c / self.d]).ok()
+    }
+
+    /// The lip of the lake within `reach` m of each guide sample off the lakes: the bed of the brook that leaves or
+    /// feeds it, `fill` of the least bed depth under its level (-infinity: no lake near).
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    fn lips(&self, reach: f64, fill: f64) -> Vec<f32> {
+        let (w, h) = (self.frame.guide.width, self.frame.guide.height);
+        let k = (reach / self.frame.guide.spacing_m).ceil() as usize;
+        let under = fill * vector_water::bed_depth(0.0);
+        let mut lips = vec![f32::NEG_INFINITY; w * h];
+        for i in 0..w * h {
+            let (c, r) = (i % w, i / w);
+            let Some(id) = self.lake(c, r) else { continue };
+            for rr in r.saturating_sub(k)..=(r + k).min(h - 1) {
+                for cc in c.saturating_sub(k)..=(c + k).min(w - 1) {
+                    if self.lake(cc, rr).is_none() {
+                        lips[rr * w + cc] = lips[rr * w + cc].max((self.levels[id] - under) as f32);
+                    }
+                }
+            }
+        }
+        lips
+    }
+
+    /// Raises carved ground to the lip near it, never over the ground `before` the carving. Beyond the lip a deeper
+    /// cut stays: the brook falls into it. Returns the samples raised.
+    fn keep_lips(&self, before: &[f32], heights: &mut [f32], lips: &[f32]) -> usize {
+        let w = self.frame.guide.width;
+        let mut raised = 0;
+        for i in 0..heights.len() {
+            let lip = lips[i].min(before[i]);
+            if lip > heights[i] && !self.stamps.at(i % w, i / w) {
+                heights[i] = lip;
+                raised += 1;
+            }
+        }
+        raised
+    }
+
+    /// Lowers the ground under each course where it climbs at most `most` m over the lowest bed upstream (a sill a
+    /// river would have cut), but not under a lake's lip: the four samples round each such point. A deeper hollow stays, for a lake. Returns the
+    /// samples lowered.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_precision_loss)]
+    fn breach(&self, water: &Water, heights: &mut [f32], lips: &[f32], most: f64, fill: f64, scale: f64) -> usize {
+        let Some(net) = &water.rivers else { return 0 };
+        let guide = self.frame.guide;
+        let (w, h, s) = (guide.width, guide.height, guide.spacing_m);
+        let mut touched = HashSet::new();
+        for _ in 0..BREACH_ROUNDS {
+            let before = touched.len();
+            let mut moved = false;
+            for line in net.rivers.iter().chain(&net.braids).chain(&net.distributaries).chain(&net.lake_links) {
+                // The bed's lowest height so far; a lake sets it to its own outflow's bed.
+                let mut low = f64::INFINITY;
+                for (k, xy) in line.points.as_chunks::<2>().0.iter().enumerate() {
+                    let p = self.frame.to_guide(xy[0], xy[1]);
+                    if let Ok(id) = usize::try_from(self.labels[self.frame.coarse_cell(p)]) {
+                        let depth = vector_water::bed_depth(channel_width(line.area.get(k).copied().unwrap_or(0.0), scale));
+                        low = self.levels[id] - fill * depth;
+                        continue;
+                    }
+                    let z = ground(guide, heights, p);
+                    if z <= low {
+                        low = z;
+                        continue;
+                    }
+                    let to = low.max(self.sea + BED_OVER_SEA_M);
+                    if z - low > most || z <= to {
+                        // Too deep for a breach: the hollow behind fills, the bed goes on from here.
+                        low = if z - low > most { z } else { low };
+                        continue;
+                    }
+                    let (cu, ru) = (((p[0] - guide.origin_m[0]) / s).max(0.0), ((guide.origin_m[1] - p[1]) / s).max(0.0));
+                    for (dc, dr) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                        let (c, r) = ((cu as usize + dc).min(w - 1), (ru as usize + dr).min(h - 1));
+                        let i = r * w + c;
+                        let to = (to as f32).max(lips[i]);
+                        if heights[i] > to && self.lake(c, r).is_none() && !self.stamps.at(c, r) {
+                            heights[i] = to;
+                            touched.insert(i);
+                            moved = true;
+                        }
+                    }
+                    low = ground(guide, heights, p);
+                }
+            }
+            if !moved || touched.len() == before {
+                break;
+            }
+        }
+        touched.len()
+    }
+}
+
+/// A breached bed stays this far over the sea (m), so no land turns to sea.
+const BED_OVER_SEA_M: f64 = 0.05;
+
 /// Coarse cells that touch a stamp: any guide sample of the cell's block set, then grown by one cell (the outline
 /// of a lake runs half a cell beyond its cells).
 fn coarse_mask(stamps: &StampMask, guide: &Guide, d: usize, m: usize) -> Vec<bool> {
@@ -371,6 +507,8 @@ struct Fit<'a> {
     lake_level: Vec<Option<f64>>,
     sea: f64,
     d: usize,
+    /// `lake_lip_m`, 0 without.
+    lip_m: f64,
 }
 
 impl Fit<'_> {
@@ -387,8 +525,9 @@ impl Fit<'_> {
 /// A shoreline vertex counts as below its lake when its ground is this far under the level (m): float noise of
 /// the bilinear sample on the contour.
 const BELOW_TOLERANCE_M: f64 = 0.01;
-/// Field value given to a sample forced in or out of a lake where the ground disagrees with the mask (m): the
-/// contour then runs next to that sample, at the mask edge.
+/// Least field value of a sample forced in or out of a lake where the ground disagrees with the mask (m). A sample
+/// under the level but off the lake counts as that far over it: the deeper it lies, the nearer the contour runs to
+/// the lake's last sample, so a shore on the lip of a drop does not reach out over the drop.
 const MASK_EPSILON_M: f64 = 1e-3;
 
 /// Lakes: each component of Magna Urbis's lake mask, its outline traced as the shoreline (`shoreline`: the
@@ -434,8 +573,8 @@ type Outline = (Vec<[f64; 2]>, Vec<Vec<[f64; 2]>>);
 /// A lake's traced shoreline rings made into its outline and holes: simplified, oriented (outer counter-clockwise,
 /// holes clockwise, y north: water on the left), then pushed out by `lake_overlap_m` so the edge lies under the
 /// bank (UE5's Water plugin draws a lake past its shoreline and lets the landscape hide the edge). The push stops
-/// before other water (`other`), the sea, a stamp, or ground that falls back under the level (the far side of a
-/// spit). Counts the outline vertices into `stats`; `None` when nothing was traced.
+/// before other water (`other`), the sea, a stamp, or ground under the level that falls (the far side of a spit, a
+/// drop). Counts the outline vertices into `stats`; `None` when nothing was traced.
 fn finish_lake(
     fit: &Fit,
     rings: &[Vec<[f64; 2]>],
@@ -464,7 +603,7 @@ fn finish_lake(
         other(to)
             || fit.sea_mask.get(frame.coarse_cell(to)).is_some_and(|&v| v != 0)
             || fit.stamps.touches(guide, to[0], to[1])
-            || (fit.ground(to) < level && fit.ground(from) >= level)
+            || (fit.ground(to) < level && fit.ground(to) <= fit.ground(from))
     };
     for ring in &mut rings {
         *ring = polygon::push_out(ring, recipe.lake_overlap_m.value, step, blocked);
@@ -531,7 +670,7 @@ fn shoreline(fit: &Fit, bbox: [usize; 4], grow: usize, level: f64, seed: impl Fn
         for i in 0..w {
             if let Some((c, r)) = sample(i, j) {
                 let v = z(c, r);
-                field[j * w + i] = if steps[j * w + i] == usize::MAX { v.max(MASK_EPSILON_M) } else { v.min(-MASK_EPSILON_M) };
+                field[j * w + i] = if steps[j * w + i] == usize::MAX { v.abs().max(MASK_EPSILON_M) } else { v.min(-MASK_EPSILON_M) };
             }
         }
     }
@@ -581,6 +720,20 @@ pub fn fit_levels(ground: &[f64], depth: &[f64], lake: &[Option<f64>], fill: f64
         })
         .collect();
     (levels, pooled)
+}
+
+/// Carries a lake on along a course that leaves it: the ground between Magna Urbis's mask and the lip (within `reach`
+/// m, `Bed::keep_lips`) lies under the lake too, up to the highest point of that stretch.
+fn reach_lip(seg: &[[f64; 3]], ground: &[f64], depth: &[f64], lake: &mut [Option<f64>], reach: f64) {
+    for last in 0..seg.len().saturating_sub(1) {
+        let (Some(level), None) = (lake[last], lake[last + 1]) else { continue };
+        let from = seg[last];
+        let near = (last + 1..seg.len()).take_while(|&k| lake[k].is_none() && (seg[k][0] - from[0]).hypot(seg[k][1] - from[1]) <= reach);
+        let Some(lip) = near.max_by(|&a, &b| ground[a].total_cmp(&ground[b])) else { continue };
+        if ground[last + 1] < level - depth[last + 1] && ground[lip] > ground[last + 1] {
+            lake[last + 1..=lip].fill(Some(level));
+        }
+    }
 }
 
 /// A river point floats when its level stands more than this over `ground + bed_depth` (m): float noise.
@@ -829,8 +982,9 @@ fn rivers(
                 }
                 let ground: Vec<f64> = (0..seg.len()).map(|k| fit.ground(xy(k))).collect();
                 let depth: Vec<f64> = seg.iter().map(|p| vector_water::bed_depth(p[2])).collect();
-                let lake: Vec<Option<f64>> =
+                let mut lake: Vec<Option<f64>> =
                     (0..seg.len()).map(|k| fit.lake_at(xy(k)).or(basin[k].map(|b| basins.level[b]))).collect();
+                reach_lip(seg, &ground, &depth, &mut lake, fit.lip_m);
                 let (levels, pooled) = fit_levels(&ground, &depth, &lake, fill, fit.sea);
                 let floats = |k: usize| lake[k].is_none() && levels[k] - ground[k] > depth[k] + FLOAT_EPSILON_M;
                 if let Some(k) = (0..seg.len()).find(|&k| floats(k)) {
@@ -916,6 +1070,8 @@ fn rivers(
             fit.lake_at(q).is_none()
                 && basins.at(fit, q).is_none()
                 && p[3] - fit.ground(q) > vector_water::bed_depth(p[2]) + FLOAT_EPSILON_M
+                // Between a lake and its lip the course lies at the lake's own level (at most a bed under it).
+                && !fit.lake_level.iter().flatten().any(|l| (0.0..vector_water::bed_depth(p[2])).contains(&(l - p[3])))
         })
         .count();
     stats.river_level_p50_m = percentile(&mut above, 0.5);

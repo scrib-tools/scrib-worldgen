@@ -1,0 +1,13 @@
+base = "../../water-world.toml"
+
+[seed]
+value = "skerry-water-1"
+source = "Guess"
+
+[climate.temperature]
+value = 9.0
+source = "the world's own climate.sea_temperature_c"
+
+[climate.precipitation]
+value = 2200.0
+source = "median of the baked climate/precipitation.f32 (2026-12-25)"

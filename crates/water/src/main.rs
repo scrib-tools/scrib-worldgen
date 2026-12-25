@@ -20,11 +20,7 @@ struct Args {
 
 fn main() -> ExitCode {
     let args = Args::parse();
-    let result = std::fs::read_to_string(&args.recipe)
-        .map_err(|e| e.to_string())
-        .and_then(|text| water::Recipe::parse(&text).map(|r| (r, text)))
-        .map_err(|e| format!("{}: {e}", args.recipe.display()))
-        .and_then(|(recipe, text)| water::run(&args.guide, &recipe, &text, &args.out));
+    let result = water::Recipe::load(&args.recipe).and_then(|(recipe, text)| water::run(&args.guide, &recipe, &text, &args.out));
     match result {
         Ok(report) => {
             println!("{} -> {}", report.summary(), args.out.display());

@@ -33,9 +33,7 @@ fn key_path(arg: &str) -> Result<(String, PathBuf), String> {
 }
 
 fn run(args: &Args) -> Result<String, String> {
-    let at = |e: String| format!("{}: {e}", args.recipe.display());
-    let text = std::fs::read_to_string(&args.recipe).map_err(|e| at(e.to_string()))?;
-    let recipe = roads::Recipe::parse(&text).map_err(at)?;
+    let recipe = roads::Recipe::load(&args.recipe)?;
     let sites = roads::SitesFile::load(&args.sites)?;
     let settled =
         args.settled.iter().map(|(key, path)| roads::Settled::load(key, path)).collect::<Result<Vec<_>, _>>()?;

@@ -1,0 +1,27 @@
+[package]
+name = "sites"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Place hamlets, farms and lone places on a Scrib guide with Magna Urbis from one table; writes sites.json (format 2)."
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "worldgen-sites"
+path = "src/main.rs"
+
+[dependencies]
+magna-urbis-core.workspace = true
+# Guide, water.json and the Magna Urbis raster, shared with the road stage.
+roads = { path = "../roads" }
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+clap.workspace = true
+blake3.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,25 @@
+# Water of a small made-up world (8 km square at 8 m, `scrib-worldgen world`): what differs from the 10x island's recipe.
+# A world's own file (`worlds/<name>/water.toml`) lays its seed and climate over this.
+base = "water-x10s.toml"
+
+[lake_lip_m]
+value = 16.0
+unit = "m (ground kept round a lake where a valley was cut into its shore)"
+source = "Guess: two 8 m samples; without it Skerry Sound's hanging lake ended 40 m up in the air (2026-12-25)"
+
+[breach_m]
+value = 3.0
+unit = "m (highest sill a course cuts through)"
+source = "Guess: over the ~1-2 m sills later valleys leave in earlier courses; deeper hollows still fill as lakes"
+
+[settings.riverArea]
+value = 0.2
+source = "Magna Urbis V2 default formula max(0.003 * width_km^2, 0.02) (planform_tests.rs:9) for an 8.2 km square"
+
+[settings.minRiverLength]
+value = 200.0
+source = "Guess: half the V2 default (400 m, terrainSettings.ts:84) for a world an eighth as wide as the 10x island"
+
+[settings.lakeArea]
+value = 1.0
+source = "Guess: a tarn of 100 m still shows in an 8 km world (V2 default 10 ha)"

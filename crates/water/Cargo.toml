@@ -14,6 +14,8 @@ name = "worldgen-water"
 path = "src/main.rs"
 
 [dependencies]
+# `base` in recipe files.
+recipe = { path = "../recipe" }
 magna-urbis-terrain.workspace = true
 serde.workspace = true
 serde_json.workspace = true

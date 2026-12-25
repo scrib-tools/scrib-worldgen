@@ -1,4 +1,5 @@
-//! A water recipe (`recipes/water-*.toml`). Every value is a tunable carrying its unit and source (`Guess` allowed),
+//! A water recipe (`recipes/water-*.toml`, `recipes/worlds/<name>/water.toml`; `base = "<file beside it>"` takes the
+//! rest from another). Every value is a tunable carrying its unit and source (`Guess` allowed),
 //! as in Scrib's `superfargoth/docs/specs/tunables.md`; none lives in code.
 //!
 //! Magna Urbis's own options are passed through by name (camelCase, as Magna Urbis's serde names them):
@@ -49,6 +50,13 @@ pub struct Recipe {
     /// Largest dry closed basin (km²) a river course crossing it at its spill level fills as a lake; a larger one
     /// (or one touching a stamp or other water) ends the course at the basin's rim.
     pub max_basin_lake_km2: Tunable<f64>,
+    /// Width (m) of the ground kept round a lake where a valley was cut into its shore: its brook runs over this lip,
+    /// then falls. Absent: the cut stays, and the lake's water can end in the air over it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lake_lip_m: Option<Tunable<f64>>,
+    /// Highest sill (m) of a course that is cut through instead of filling the hollow behind it. Absent: none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub breach_m: Option<Tunable<f64>>,
     pub climate: ClimateRecipe,
     /// Magna Urbis `Settings`, by its camelCase key.
     pub settings: BTreeMap<String, Tunable<toml::Value>>,
@@ -86,6 +94,16 @@ fn pass_through<T: DeserializeOwned + Serialize>(
 }
 
 impl Recipe {
+    /// Read a recipe file, laid over the `base` it names. Returns it with the text of the whole.
+    ///
+    /// # Errors
+    /// An unreadable file, a `base` that leads in a circle, or what [`Recipe::parse`] refuses.
+    pub fn load(path: &std::path::Path) -> Result<(Self, String), String> {
+        let text = recipe::text(path)?;
+        let recipe = Self::parse(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok((recipe, text))
+    }
+
     /// Parse and validate a recipe.
     ///
     /// # Errors
@@ -111,6 +129,11 @@ impl Recipe {
         check("river_fill", &self.river_fill, (0.0..=1.0).contains(&f), "0 to 1")?;
         let b = self.max_basin_lake_km2.value;
         check("max_basin_lake_km2", &self.max_basin_lake_km2, b.is_finite() && b >= 0.0, "0 or more")?;
+        for (name, t) in [("lake_lip_m", &self.lake_lip_m), ("breach_m", &self.breach_m)] {
+            if let Some(t) = t {
+                check(name, t, t.value.is_finite() && t.value >= 0.0, "0 or more")?;
+            }
+        }
         let c = &self.climate;
         check("climate.temperature", &c.temperature, c.temperature.value.is_finite(), "finite")?;
         let pr = c.precipitation.value;

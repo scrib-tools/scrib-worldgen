@@ -168,6 +168,15 @@ Keep each patch as its own commit (subject `mu-patch NN: ...`) so `git format-pa
     entries, and the tests with their helpers (`same_grids`, `slope`, `barrier_on`, `each_cell_once`). Commit 2: the
     parameter on the five chain functions and their callers, `barrier_tests.rs` and its `mod` line.
 
+- **06 2026-12-25 `plan.demandFarms` (code).** Absent or `true`: unchanged bytes. `false`: `generate_rural`
+  (`landuse/rural.rs`, before `claim_holdings`) sets `max_farms` to 0, so no farm is drawn for suited land no farmer
+  reaches and that land stays pasture, as upstream leaves a farm it cannot build. Why: Scrib's farms come from
+  `settlements::place` (`crates/sites`), and a second set of farms would have no road, pad or check. Test
+  `landuse/tests.rs` `demand_farms_are_the_hosts_when_it_says_so`. Re-apply: the one `if` after the Underdark cap.
+
+- **07 2026-12-25 `urban::resolve_enclosure` (visibility only).** `urban/enclosure.rs` `resolve` is `pub` and `urban/mod.rs`
+  re-exports it with `Resolved`, so `crates/landuse` asks the same table which boundary a culture's fields have.
+
 ## Updating to a newer upstream rev
 
 1. Note the new rev; read upstream's log between the two revs for the crates we use.

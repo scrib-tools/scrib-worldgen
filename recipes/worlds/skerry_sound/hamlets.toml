@@ -1,0 +1,5 @@
+base = "../../hamlets-world.toml"
+
+[seed]
+value = "skerry-hamlets-1"
+source = "Guess"

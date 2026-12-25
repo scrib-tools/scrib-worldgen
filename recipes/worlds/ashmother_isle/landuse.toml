@@ -1,0 +1,15 @@
+base = "../../landuse-world.toml"
+
+[seed]
+value = "ashmother-landuse-1"
+source = "Guess"
+
+[biome]
+value = "tropical"
+source = "Guess: 24 C at the sea"
+
+# Terraced gardens and thin fields of root crops on ash.
+[covers.field.rows]
+look = { shape = "ellipsoid", color = [0.36, 0.48, 0.20] }
+height_m = 0.6
+crown_m = 0.6

@@ -1,0 +1,5 @@
+base = "../../roads-world.toml"
+
+[seed]
+value = "skerry-roads-1"
+source = "Guess"

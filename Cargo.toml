@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/settle", "crates/water", "crates/roads", "crates/trees"]
+members = ["crates/settle", "crates/water", "crates/roads", "crates/trees", "crates/sites", "crates/recipe", "crates/houses", "crates/landuse"]
 # Vendored Magna Urbis is its own nested workspace (vendor/magna-urbis/rust/Cargo.toml): not our member,
 # so our lints and clippy never apply to its code.
 exclude = ["vendor"]

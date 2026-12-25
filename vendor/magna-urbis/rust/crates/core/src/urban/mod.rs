@@ -22,6 +22,8 @@ mod deep_blocks;
 // Structural user edits (shape, delete, reroll): urban/edits.rs.
 mod edits;
 mod enclosure;
+// mu-patch 07: the culture's field enclosure, for a host that calls the rural land use itself.
+pub use enclosure::{Resolved, resolve as resolve_enclosure};
 mod farmsteads;
 pub use edits::quarter_removed;
 pub mod culture;

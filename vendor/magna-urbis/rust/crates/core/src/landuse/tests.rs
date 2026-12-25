@@ -390,3 +390,18 @@ fn numeric_planes_and_bad_river_widths_return_errors() {
         serde_json::json!([{ "main":false,"urban":{"blocks":[[{"x":null,"y":0}]]} }]);
     assert!(!urban_landscape_ground(&i, false).is_empty());
 }
+
+/// mu-patch 06: `plan.demandFarms: false` builds no farm for the suited land nobody reaches (it stays pasture);
+/// absent and `true` are upstream's reply to the byte.
+#[test]
+fn demand_farms_are_the_hosts_when_it_says_so() {
+    let mut i = input(&fixture());
+    // Many households on a small place: more suited land than its own reach holds.
+    i.plan.as_mut().unwrap()["population"] = serde_json::json!(4000);
+    let reply = |i: &Input| serde_json::to_string(&generate_rural(i).unwrap().layer).unwrap();
+    let upstream = reply(&i);
+    i.plan.as_mut().unwrap()["demandFarms"] = serde_json::json!(true);
+    assert_eq!(reply(&i), upstream);
+    i.plan.as_mut().unwrap()["demandFarms"] = serde_json::json!(false);
+    assert!(generate_rural(&i).unwrap().layer.farmsteads.is_empty());
+}

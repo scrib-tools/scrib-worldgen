@@ -1,0 +1,115 @@
+# The hamlets of a made-up world (`worldgen-houses`, `settle`'s recipe plus [house]). Culture, population and the
+# last part of the seed come from each place in the world's sites.toml. Every value carries its unit and its source;
+# `Guess` is allowed and counted, as in Scrib's superfargoth/docs/specs/tunables.md.
+
+[cultures]
+value = ["european-organic"]
+unit = "Magna Urbis culture id"
+source = "replaced by each place's own culture"
+
+[population]
+value = 100
+unit = "inhabitants"
+source = "replaced by each place's own population"
+
+[seed]
+value = "hamlets-1"
+unit = "seed string"
+source = "Guess"
+
+[crop_radius_m]
+value = 400.0
+unit = "m (half side of the square crop, centred on centre_m)"
+source = "Guess: three times a hamlet's extent (126 m at 140 people)"
+
+[raster_spacing_m]
+value = 5.0
+unit = "m per planning cell"
+source = "Guess: a 30 m river spans 6 cells; Magna Urbis routes water on this grid (surface.rs:91)"
+
+[site_radius_m]
+value = 0.0
+unit = "m (0 = Magna Urbis settlements::extent_radius(population))"
+source = "Magna Urbis settlements/mod.rs:655"
+
+[water_class]
+value = "river"
+unit = "Magna Urbis water class (sea | lake | river)"
+source = "Guess: inland site; codes from Magna Urbis settlements/placement.rs:1120-1124"
+
+[relief_scale]
+value = 0.5
+unit = "ratio (planned height above the water level / site height above it)"
+source = "Guess: made-up land is about twice as steep as the ground Magna Urbis's streets were set for (urban/config.rs:342)"
+
+[min_water_area_m2]
+value = 200.0
+unit = "m2 (4-connected water body on the site raster)"
+source = "Guess: a brook of 3 m across the crop still turns a street"
+
+[sheet_m_per_px]
+value = 2.0
+unit = "m per pixel"
+source = "Guess: a 2 km crop is a 1000 px sheet, lots of 10 m wide stay readable"
+
+[house.storey_m]
+value = 2.6
+unit = "m from floor to floor"
+source = "Guess"
+
+[house.roof_pitch]
+value = 0.45
+unit = "roof height over the house's narrow side"
+source = "Guess: a 42 degree roof"
+
+# As recipes/balmora2-x10s-b2w.toml, every surface dirt: hamlets pave nothing.
+[streets.by_rank]
+value = [
+  { class = "track", surface = "dirt" },
+  { class = "track", surface = "dirt" },
+  { class = "track", surface = "dirt" },
+  { class = "trail", surface = "dirt" },
+  { class = "trail", surface = "dirt" },
+]
+unit = "road network v1 class + surface per Magna Urbis street rank (index = rank 0..4; past the end = last)"
+source = "Brief S1a 2026-11-24: main/arterial streets main + flagstone, ordinary streets local + cobble, lanes and closes trail + dirt; Magna Urbis ranks on balmora-x10s-b2w medina: 1 gate-street/street/market, 2 street/wall-lane, 3 lane/path, 4 close/track/stairs/path"
+
+[streets.by_role]
+unit = "road network v1 class + surface per Magna Urbis street role (overrides by_rank)"
+source = "Brief S1a 2026-11-24: lanes, alleys and dead ends trail + dirt; Guess: wall-lane is a lane along the wall, track a farm track, stairs stone steps"
+[streets.by_role.value]
+lane = { class = "trail", surface = "dirt" }
+"wall-lane" = { class = "trail", surface = "dirt" }
+close = { class = "trail", surface = "dirt" }
+path = { class = "trail", surface = "dirt" }
+track = { class = "track", surface = "dirt" }
+stairs = { class = "trail", surface = "dirt" }
+
+[streets.junction_merge_m]
+value = 0.5
+unit = "m between street ends that are one junction"
+source = "Guess: Magna Urbis joins streets on shared vertices (exact up to float); 0.5 m is far below any street width"
+
+[streets.water_sample_m]
+value = 0.5
+unit = "m between water samples along a street"
+source = "Guess: under half the site raster cell (1.83 m, balmora-x10hs-b2w-c1 site.json cell_m), so a one-cell channel is never stepped over"
+
+[streets.bridge_pad_m]
+value = 2.0
+unit = "m a water bridge reaches past its last wet sample, each side"
+source = "Guess: the bank drops into the river bed within about one site cell; the deck lands on dry ground"
+
+[streets.grade_run_m]
+value = 5.0
+unit = "m of run per grade sample"
+source = "Guess: about three site cells (1.83 m), so the bilinear heights' cell-edge kinks do not read as steps; about a house front"
+
+[streets.regional_match_m]
+value = 3.0
+unit = "m from a regional road's centreline"
+source = "Guess: half the regional road width (~6 m, worldgen-roads main); Magna Urbis keeps regional streets on their line"
+
+
+[magna_urbis.layout]
+[magna_urbis.parcels]

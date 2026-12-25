@@ -1,0 +1,107 @@
+# Fields and pastures of a made-up world (`worldgen-landuse`; Scrib superfargoth/docs/specs/worldgen-landuse.md
+# "Tunables"). A world's own file lays its seed and climate over this.
+
+[seed]
+value = "landuse-1"
+unit = "seed string"
+source = "Guess"
+
+[cell_m]
+value = 10.0
+unit = "m per planning cell (fields and strips are drawn finer, as shapes)"
+source = "Guess: worldgen-landuse.md; Magna Urbis's own fixture has 32 m"
+
+[window_margin_m]
+value = 300.0
+unit = "m past the farthest land a place can work"
+source = "Guess: half of worldgen-landuse.md's 600 m, for a world an eighth as wide"
+
+[farm_reach_m]
+value = 800.0
+unit = "m a farm's people walk to their land"
+source = "Magna Urbis FARM_REACH (landuse/rural.rs:938)"
+
+[place_reach_m]
+value = 1200.0
+unit = "m a hamlet's people walk to their land"
+source = "Guess between Magna Urbis's working_reach of a farmstead (0.8 km) and a town (2.5 km, landuse/rural.rs:1714)"
+
+[farm_population]
+value = 6.0
+unit = "people on a farm"
+source = "Magna Urbis HOUSEHOLD 5.5 (landuse/rural.rs:1711), rounded"
+
+[min_piece_m2]
+value = 200.0
+unit = "m2: smaller cut-offs are dropped"
+source = "Guess: worldgen-landuse.md"
+
+[crop_surplus]
+value = 0.2
+unit = "share of crops over the place's own need, 0 to 3"
+source = "Magna Urbis default (landuse/rural.rs:940)"
+
+[field_enclosure]
+value = 0.5
+unit = "share of the fields cut as closed plots, 0 to 1"
+source = "Guess: half strips, half closes"
+
+[biome]
+value = "temperate"
+unit = "Magna Urbis biome id"
+source = "Guess"
+
+[relief]
+value = "hills"
+unit = "Magna Urbis relief id (`mountains` keeps more forest)"
+source = "Guess"
+
+[leave]
+value = ["forest", "marsh"]
+unit = "Magna Urbis land-use kinds not written"
+source = "worldgen-landuse.md: the scatter owns woods and wild ground, fields are clearings in it"
+
+# What grows on the land and what stands round it: plain shapes until a game gives its own (Scrib stand-in looks,
+# sRGB 0 to 1). All sizes are guesses, m. A new crop or boundary is a table here. Rows are wider apart than real ones:
+# each plant is one shape.
+[covers.field]
+clear = true
+rows = { look = { shape = "tuft", color = [0.70, 0.60, 0.28] }, height_m = 0.9, crown_m = 0.7, row_m = 2.2, step_m = 1.6, jitter_m = 0.2 }
+
+[covers.garden]
+clear = true
+rows = { look = { shape = "ellipsoid", color = [0.30, 0.45, 0.20] }, height_m = 0.5, crown_m = 0.45, row_m = 1.6, step_m = 1.4, jitter_m = 0.1 }
+
+[covers.orchard]
+clear = true
+rows = { look = { shape = "ellipsoid", color = [0.33, 0.44, 0.20], trunk = 0.08, crown_from = 0.35 }, height_m = 4.5, crown_m = 2.0, row_m = 7.0, step_m = 6.0, jitter_m = 0.5 }
+
+[covers.pasture]
+trees = 0.1
+
+[covers.meadow]
+trees = 0.05
+
+[covers.commons]
+trees = 0.3
+
+[boundaries.wall]
+look = { shape = "block", color = [0.48, 0.47, 0.45], trunk_color = [0.45, 0.44, 0.42] }
+height_m = 1.0
+thick_m = 0.6
+piece_m = 4.0
+gate_m = 4.0
+
+[boundaries.hedge]
+look = { shape = "block", color = [0.24, 0.34, 0.16], trunk_color = [0.20, 0.30, 0.14] }
+height_m = 1.2
+thick_m = 1.0
+piece_m = 4.0
+gate_m = 4.0
+
+[boundaries.fence]
+look = { shape = "block", color = [0.40, 0.31, 0.21], trunk_color = [0.38, 0.29, 0.20] }
+height_m = 0.9
+thick_m = 0.15
+piece_m = 4.0
+gate_m = 4.0

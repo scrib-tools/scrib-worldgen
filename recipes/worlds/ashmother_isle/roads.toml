@@ -1,0 +1,11 @@
+base = "../../roads-world.toml"
+
+[seed]
+value = "ashmother-roads-1"
+source = "Guess"
+
+[profiles]
+source = "Guess: a caravan road winds up the slope"
+
+[profiles.value]
+swahili-stone-town = "caravan"

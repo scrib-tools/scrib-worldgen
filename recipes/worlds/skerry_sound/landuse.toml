@@ -1,0 +1,5 @@
+base = "../../landuse-world.toml"
+
+[seed]
+value = "skerry-landuse-1"
+source = "Guess"

@@ -1,0 +1,12 @@
+base = "../../landuse-world.toml"
+
+[seed]
+value = "redstep-landuse-1"
+source = "Guess"
+
+# The biome stays the base's `temperate`: under `steppe` Magna Urbis calls all wild land pasture (4900 ha here).
+
+# Three times Skerry Sound's fields: thinner rows keep the plant count of the world about the same.
+[covers.field.rows]
+row_m = 3.2
+step_m = 2.4
