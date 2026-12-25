@@ -1,4 +1,5 @@
-//! A water recipe (`recipes/water-*.toml`). Every value is a tunable carrying its unit and source (`Guess` allowed),
+//! A water recipe (`recipes/water-*.toml`, `recipes/worlds/<name>/water.toml`; `base = "<file beside it>"` takes the
+//! rest from another). Every value is a tunable carrying its unit and source (`Guess` allowed),
 //! as in Scrib's `superfargoth/docs/specs/tunables.md`; none lives in code.
 //!
 //! Magna Urbis's own options are passed through by name (camelCase, as Magna Urbis's serde names them):
@@ -49,6 +50,13 @@ pub struct Recipe {
     /// Largest dry closed basin (km²) a river course crossing it at its spill level fills as a lake; a larger one
     /// (or one touching a stamp or other water) ends the course at the basin's rim.
     pub max_basin_lake_km2: Tunable<f64>,
+    /// Width (m) of the ground kept round a lake where a valley was cut into its shore: its brook runs over this lip,
+    /// then falls. Absent: the cut stays, and the lake's water can end in the air over it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lake_lip_m: Option<Tunable<f64>>,
+    /// Highest sill (m) of a course that is cut through instead of filling the hollow behind it. Absent: none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub breach_m: Option<Tunable<f64>>,
     pub climate: ClimateRecipe,
     /// Magna Urbis `Settings`, by its camelCase key.
     pub settings: BTreeMap<String, Tunable<toml::Value>>,
@@ -85,7 +93,49 @@ fn pass_through<T: DeserializeOwned + Serialize>(
     Ok(out)
 }
 
+/// Lays `over` on `under`: tables merge key by key, anything else replaces. An entry that gives a new `value` must say
+/// its own `source`, or the old one would vouch for it.
+fn lay(under: &mut toml::Table, over: toml::Table, path: &str) -> Result<(), String> {
+    if over.contains_key("value") && !over.contains_key("source") {
+        return Err(format!("recipe `{path}`: a new value needs its own source"));
+    }
+    for (key, v) in over {
+        match (under.get_mut(&key), v) {
+            (Some(toml::Value::Table(a)), toml::Value::Table(b)) => lay(a, b, &format!("{path}{}{key}", if path.is_empty() { "" } else { "." }))?,
+            (_, v) => {
+                under.insert(key, v);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The recipe file's table over its `base` (a file name beside it, which may name another).
+fn table(path: &std::path::Path, seen: &mut Vec<std::path::PathBuf>) -> Result<toml::Table, String> {
+    let at = |e: String| format!("{}: {e}", path.display());
+    if seen.iter().any(|p| p == path) {
+        return Err(at("its `base` leads back to itself".into()));
+    }
+    seen.push(path.to_owned());
+    let mut own: toml::Table = std::fs::read_to_string(path).map_err(|e| at(e.to_string()))?.parse().map_err(|e: toml::de::Error| at(e.to_string()))?;
+    let Some(base) = own.remove("base") else { return Ok(own) };
+    let base = base.as_str().ok_or_else(|| at("`base` names a file".into()))?;
+    let mut under = table(&path.with_file_name(base), seen)?;
+    lay(&mut under, own, "").map_err(at)?;
+    Ok(under)
+}
+
 impl Recipe {
+    /// Read a recipe file, laid over the `base` it names. Returns it with the text of the whole.
+    ///
+    /// # Errors
+    /// An unreadable file, a `base` that leads in a circle, or what [`Recipe::parse`] refuses.
+    pub fn load(path: &std::path::Path) -> Result<(Self, String), String> {
+        let text = toml::to_string(&table(path, &mut Vec::new())?).map_err(|e| e.to_string())?;
+        let recipe = Self::parse(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok((recipe, text))
+    }
+
     /// Parse and validate a recipe.
     ///
     /// # Errors
@@ -111,6 +161,11 @@ impl Recipe {
         check("river_fill", &self.river_fill, (0.0..=1.0).contains(&f), "0 to 1")?;
         let b = self.max_basin_lake_km2.value;
         check("max_basin_lake_km2", &self.max_basin_lake_km2, b.is_finite() && b >= 0.0, "0 or more")?;
+        for (name, t) in [("lake_lip_m", &self.lake_lip_m), ("breach_m", &self.breach_m)] {
+            if let Some(t) = t {
+                check(name, t, t.value.is_finite() && t.value >= 0.0, "0 or more")?;
+            }
+        }
         let c = &self.climate;
         check("climate.temperature", &c.temperature, c.temperature.value.is_finite(), "finite")?;
         let pr = c.precipitation.value;
