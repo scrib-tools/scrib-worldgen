@@ -41,8 +41,10 @@ pub struct Built {
     pub buildings: String,
     /// `roads.json`, the hamlets' streets in it.
     pub roads: String,
-    /// Houses per site row.
+    /// Houses per site row, before those in the water went.
     pub per_row: BTreeMap<String, usize>,
+    /// Houses left out: a corner in a river or lake narrower than the planning grid sees.
+    pub in_water: usize,
     pub streets: usize,
 }
 
@@ -127,6 +129,36 @@ fn house(site: &str, n: usize, kit: &Kit, roof: &str, ring: &[[f64; 2]], height_
         height_m: cm(height_m * kit.height),
     })
 }
+
+fn corners(h: &House) -> [[f64; 2]; 4] {
+    let (sin, cos) = h.yaw_deg.to_radians().sin_cos();
+    let (u, v) = (0.5 * h.size_m[0], 0.5 * h.size_m[1]);
+    [[u, v], [-u, v], [-u, -v], [u, -v]].map(|[a, b]| [h.at[0] + a * cos - b * sin, h.at[1] + a * sin + b * cos])
+}
+
+/// Whether `p` lies in a lake or a river's own width.
+fn wet(water: Option<&WaterFile>, p: [f64; 2]) -> bool {
+    let Some(water) = water else { return false };
+    let inside = |ring: &[[f64; 2]]| {
+        (0..ring.len()).fold(false, |odd, i| {
+            let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+            odd ^ ((a[1] > p[1]) != (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0])
+        })
+    };
+    let near = |a: &[f64; 4], b: &[f64; 4]| {
+        let d = [b[0] - a[0], b[1] - a[1]];
+        let l2 = d[0] * d[0] + d[1] * d[1];
+        let t = if l2 > 0.0 { (((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / l2).clamp(0.0, 1.0) } else { 0.0 };
+        let width = a[2] + (b[2] - a[2]) * t;
+        let half = 0.5 * width;
+        (p[0] - a[0] - t * d[0]).hypot(p[1] - a[1] - t * d[1]) <= half + BANK_M
+    };
+    water.lakes.iter().any(|l| inside(&l.outline) && !l.holes.iter().any(|h| inside(h)))
+        || water.rivers.iter().any(|r| r.points.windows(2).any(|w| near(&w[0], &w[1])))
+}
+
+/// A house keeps this far off a river's edge, m.
+const BANK_M: f64 = 1.0;
 
 fn ring_of(v: &Value) -> Vec<[f64; 2]> {
     serde_json::from_value(v.clone()).unwrap_or_default()
@@ -236,13 +268,16 @@ pub fn build(dir: &Path, plan: &Plan) -> Result<Built, String> {
         }
         *per_row.entry(row.id.clone()).or_default() += houses.len() - before;
     }
+    let all = houses.len();
+    houses.retain(|h| !corners(h).iter().any(|&p| wet(water.as_ref(), p)));
+    let in_water = all - houses.len();
     let sites = SitesFile::load(&dir.join("sites.json"))?;
     let network = roads::route(dir, &sites, plan.roads, &settled)?.file;
     let (roads, count) = join_streets(&network, &streets)?;
     let looks: BTreeMap<String, &Value> =
         plan.table.kits.iter().flat_map(|k| k.roof.iter().map(move |(r, look)| (format!("{}_{r}", k.id), look))).collect();
     let file = json!({ "format": FORMAT, "producer": format!("worldgen-houses {}", env!("CARGO_PKG_VERSION")), "looks": looks, "buildings": houses });
-    Ok(Built { buildings: serde_json::to_string_pretty(&file).map_err(|e| e.to_string())? + "\n", roads, per_row, streets: count })
+    Ok(Built { buildings: serde_json::to_string_pretty(&file).map_err(|e| e.to_string())? + "\n", roads, per_row, in_water, streets: count })
 }
 
 /// `roads.json` text of `network` with the hamlets' streets after its own segments, ids carried on.

@@ -30,7 +30,7 @@ fn run(args: &Args) -> Result<(), String> {
     for (name, text) in [("buildings.json", &built.buildings), ("roads.json", &built.roads)] {
         std::fs::write(args.guide.join(name), text).map_err(|e| format!("{name}: {e}"))?;
     }
-    println!("worldgen-houses: houses {:?}, {} streets -> {}", built.per_row, built.streets, args.guide.display());
+    println!("worldgen-houses: houses {:?}, {} left out in water, {} streets -> {}", built.per_row, built.in_water, built.streets, args.guide.display());
     Ok(())
 }
 
