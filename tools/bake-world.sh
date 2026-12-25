@@ -70,6 +70,8 @@ if [ -f "$own/sites.toml" ]; then
         "$tools/worldgen-landuse" --guide "$out" --recipe "$own/landuse.toml"
     fi
 fi
+step "what the ground is made of"
+"$gen" world-ground "$out"
 step "rocks and plants"
 "$gen" world-scatter "$out"
 step "check"
