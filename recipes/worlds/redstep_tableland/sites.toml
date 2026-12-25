@@ -1,0 +1,97 @@
+# The places of the Redstep Tableland: which and where (see skerry_sound/sites.toml for what each word does). All
+# numbers are guesses: nobody has judged the look yet.
+format = 1
+seed = 1893
+
+[region]
+# From the baked climate/*.f32 (2026-12-25): 17 to 19 C, 100 to 600 mm.
+temperature = 19
+precipitation = 450
+biome = "temperate"
+
+[placement]
+raster_n = 1024
+pad_depth_m = 100
+farm_density = 2
+remote_places = 10
+
+[pack.activities.remote]
+spacing = 1300
+situations = { crag = { weight = 2 }, "cliff-foot" = { weight = 1.8 }, gorge = { weight = 1.5 }, "cliff-ledge" = { weight = 1 } }
+
+[[place]]
+key = "underwall"
+name = "Underwall"
+population = 150
+culture = "native-pueblo"
+at = [-1608, 1936]
+row = "hamlet"
+
+[[place]]
+key = "capstone"
+name = "Capstone"
+population = 80
+culture = "native-pueblo"
+at = [768, 848]
+row = "hamlet"
+
+[[place]]
+key = "long_wells"
+name = "Long Wells"
+population = 90
+culture = "native-pueblo"
+row = "hamlet"
+
+# What each kind becomes. A generated site takes the first row that fits it.
+[[row]]
+id = "hamlet"
+source = "hamlet"
+kit = "neutral"
+clearing_m = 6
+reach = "foot"
+
+[[row]]
+id = "farm"
+source = "farm"
+most = 8
+slope_max_deg = 20
+distance_m = { same = 350 }
+kit = "neutral"
+clearing_m = 12
+pad = true
+reach = "foot"
+
+[[row]]
+id = "ruin"
+source = "remote"
+templates = ["lost_ruins", "crag_tower", "gorge_tomb", "forgotten_stones", "rock_sanctuary"]
+most = 6
+kit = "ruin"
+clearing_m = 8
+
+[[row]]
+id = "hermitage"
+source = "remote"
+most = 3
+kit = "neutral"
+clearing_m = 8
+
+[[row]]
+id = "work"
+source = "activity"
+kit = "neutral"
+clearing_m = 10
+pad = true
+reach = "foot"
+
+# Plain houses under flat roofs, until a game gives its own.
+[[kit]]
+id = "neutral"
+[kit.roof]
+other = { shape = "block", color = [0.62, 0.46, 0.34], trunk_color = [0.68, 0.50, 0.37], crown_from = 0.95 }
+
+[[kit]]
+id = "ruin"
+height = 0.45
+[kit.roof]
+other = { shape = "block", color = [0.55, 0.38, 0.28], trunk_color = [0.58, 0.40, 0.30], crown_from = 0.95 }

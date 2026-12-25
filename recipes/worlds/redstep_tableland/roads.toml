@@ -1,0 +1,11 @@
+base = "../../roads-world.toml"
+
+[seed]
+value = "redstep-roads-1"
+source = "Guess"
+
+[profiles]
+source = "Guess: caravan roads in the dry land"
+
+[profiles.value]
+native-pueblo = "caravan"

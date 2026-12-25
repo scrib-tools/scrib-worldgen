@@ -1,0 +1,13 @@
+base = "../../water-world.toml"
+
+[seed]
+value = "ashmother-water-1"
+source = "Guess"
+
+[climate.temperature]
+value = 24.0
+source = "the world's own climate.sea_temperature_c"
+
+[climate.precipitation]
+value = 700.0
+source = "70th percentile of the baked climate/precipitation.f32 (2026-12-25): the wet side feeds the brooks, the dry side has few"

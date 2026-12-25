@@ -1,0 +1,7 @@
+base = "../../landuse-world.toml"
+
+[seed]
+value = "redstep-landuse-1"
+source = "Guess"
+
+# The biome stays the base's `temperate`: under `steppe` Magna Urbis calls all wild land pasture (4900 ha here).

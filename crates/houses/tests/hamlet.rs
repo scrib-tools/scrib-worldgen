@@ -100,3 +100,10 @@ fn a_hamlet_gets_streets_and_houses_on_dry_ground() {
     let (segments, junctions) = (net["segments"].as_array().unwrap(), net["junctions"].as_array().unwrap().len() as u64);
     assert!(segments.iter().enumerate().all(|(i, s)| s["id"] == i && s["a"].as_u64().unwrap() < junctions && s["b"].as_u64().unwrap() < junctions));
 }
+
+#[test]
+fn every_shipped_hamlet_recipe_holds() {
+    for dir in fs::read_dir(recipes().join("worlds")).unwrap().map(|e| e.unwrap().path()).filter(|d| d.join("hamlets.toml").exists()) {
+        houses::HamletRecipe::load(&dir.join("hamlets.toml")).unwrap();
+    }
+}

@@ -70,3 +70,13 @@ fn a_parish_alone_and_any_thread_count_give_the_same() {
     let one = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
     assert_eq!(one.install(|| text(&dir, None)), whole);
 }
+
+#[test]
+fn every_shipped_landuse_recipe_holds() {
+    let worlds = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../recipes/worlds");
+    let files: Vec<_> = fs::read_dir(worlds).unwrap().map(|e| e.unwrap().path().join("landuse.toml")).filter(|p| p.exists()).collect();
+    assert!(files.len() >= 3);
+    for f in files {
+        landuse::Recipe::load(&f).unwrap();
+    }
+}
