@@ -1019,6 +1019,10 @@ pub fn generate_rural(input: &Input) -> Result<RuralOutput, String> {
         if under {
             max_farms = max_farms.min(cave_farm_cap(people).saturating_sub(farmsteads.len()));
         }
+        // mu-patch 06: a host that places its own farms takes none here; the suited land stays pasture.
+        if pl["demandFarms"].as_bool() == Some(false) {
+            max_farms = 0;
+        }
         // Out of reach: suited land (good soil, gentle slope, dry, habitable) gets farmers while
         // the budget and the households last, nearest to the market first; each new farm claims
         // one holding within its reach (`claim_holdings`).
